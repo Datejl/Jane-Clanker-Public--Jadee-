@@ -580,7 +580,7 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
                 "This platoon is not active for Honor Guard events.",
             )
         
-
+        creatorId = interaction.user.id
         if not host:
             host = interaction.user
         coHostIds = _parseUserIdList(str(cohosts or ""))
@@ -632,6 +632,7 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
             eventTitle=str(event_description or "").strip(),
             eventDate=event_time.astimezone(tz=timezone.utc).replace(tzinfo=None).isoformat(timespec="minutes"),
             platoon=platoonValue,
+            createdBy=int(creatorId)
         )
         for userId, _member, group, role in resolved:
             await self._clockInEngine.addAttendee(eventId, userId, memberGroup=group, participantRole=role, guildId=int(interaction.guild.id))
@@ -691,7 +692,7 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
         )
 
     async def _canManageEvent(self, interaction: discord.Interaction, event: dict) -> bool:
-        if interaction.user.id == int(event.get("hostId") or 0):
+        if interaction.user.id == int(event.get("hostId") or 0) or interaction.user.id == int(event.get("createdById") or 0):
             return True
         else:
             attendees = await self._clockInEngine.listAttendees(int(event.get("eventId") or 0))
@@ -770,10 +771,9 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
         
         attendees = await self._clockInEngine.listAttendees(int(eventId))
         if any(attendee.get("userId") == interaction.user.id and attendee.get("participantRole") != "HOST" for attendee in attendees):
-            await self._safeReply(interaction, "You are already clocked in to this event.")
-            # await self._clockInEngine.removeAttendee(int(eventId), interaction.user.id)
-          	# await self._safeReply(interaction, "You have clocked out of this event.")       We will decide later if we will allow clock outs or not
-         	# await self._refreshEventMessageFromInteraction(eventId, interaction)
+            await self._clockInEngine.removeAttendee(int(eventId), interaction.user.id)
+            await self._safeReply(interaction, "You have clocked out of this event.")
+            await self._refreshEventMessageFromInteraction(eventId, interaction)
             return
             
         memberGroup = _getMemberGroup(interaction.user)
