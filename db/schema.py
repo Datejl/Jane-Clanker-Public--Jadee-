@@ -1401,6 +1401,7 @@ async def applySchema(
             attendeeCount INTEGER NOT NULL DEFAULT 0,
             durationMinutes INTEGER NOT NULL DEFAULT 0,
             platoon TEXT NOT NULL DEFAULT 'none',
+            password TEXT NOT NULL DEFAULT '',
             status TEXT NOT NULL DEFAULT 'OPEN',
             startedAt TEXT NOT NULL DEFAULT (datetime('now')),
             finishedAt TEXT,
