@@ -792,11 +792,15 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
         if memberGroup is None:
             await self._safeReply(interaction, "You do not have an Honor Guard rank role and cannot clock in.")
             return
-
-        await interactionRuntime.safeInteractionSendModal(
-            interaction,
-            HonorGuardJoinPasswordModal(self, eventId, memberGroup, interaction)
-        )
+        if interaction.user.id == event.get("createdById"):
+            await self._clockInEngine.addAttendee(int(eventId), int(interaction.user.id), memberGroup=memberGroup, guildId=int(interaction.guild.id))
+            await self._safeReply(interaction, "You have been added to this event.")
+            await self._refreshEventMessageFromInteraction(eventId, interaction)
+        else:
+            await interactionRuntime.safeInteractionSendModal(
+                interaction,
+                HonorGuardJoinPasswordModal(self, eventId, memberGroup, interaction)
+            )
 
     async def handleEventJoin(self, interaction: discord.Interaction, eventId: int, password: str, memberGroup: str) -> None:
         event = await self._clockInEngine.getSession(int(eventId))
