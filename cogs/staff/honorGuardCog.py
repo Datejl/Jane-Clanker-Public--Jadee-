@@ -810,6 +810,9 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
         if str(event.get("password") or "").strip() != password:
             await self._safeReply(interaction, "Incorrect event password.")
             return
+        if str(event.get("status") or "").upper() != "OPEN":
+            await self._safeReply(interaction, "This event is no longer open.")
+            return
         await self._clockInEngine.addAttendee(int(eventId), int(interaction.user.id), memberGroup=memberGroup, guildId=int(interaction.guild.id))
         await self._safeReply(interaction, "You have been added to this event.")
         await self._refreshEventMessageFromInteraction(eventId, interaction)
