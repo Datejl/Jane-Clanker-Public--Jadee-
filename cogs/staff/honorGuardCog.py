@@ -692,7 +692,8 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
         )
 
     async def _canManageEvent(self, interaction: discord.Interaction, event: dict) -> bool:
-        if interaction.user.id == int(event.get("hostId") or 0) or interaction.user.id == int(event.get("createdById") or 0):
+        print(interaction.user.id)
+        if interaction.user.id == int(event.get("hostId") or 0) or interaction.user.id == int(event.get("createdBy") or 0):
             return True
         else:
             attendees = await self._clockInEngine.listAttendees(int(event.get("eventId") or 0))
