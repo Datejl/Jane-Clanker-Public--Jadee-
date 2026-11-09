@@ -1411,6 +1411,8 @@ async def applySchema(
             updatedAt TEXT NOT NULL DEFAULT (datetime('now'))
         );
         """)
+    await _executeOptional("ALTER TABLE hg_event_records ADD COLUMN metadataJson TEXT NOT NULL DEFAULT '{}'")
+    await _executeOptional("ALTER TABLE hg_event_records ADD COLUMN password TEXT NOT NULL DEFAULT ''")
     await db.execute("""
         CREATE TABLE IF NOT EXISTS reaction_role_entries (
             entryId INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -796,6 +796,10 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
             await self._clockInEngine.addAttendee(int(eventId), int(interaction.user.id), memberGroup=memberGroup, guildId=int(interaction.guild.id))
             await self._safeReply(interaction, "You have been added to this event.")
             await self._refreshEventMessageFromInteraction(eventId, interaction)
+        if str(event.get("password") or "").strip() == "":
+            await self._clockInEngine.addAttendee(int(eventId), int(interaction.user.id), memberGroup=memberGroup, guildId=int(interaction.guild.id))
+            await self._safeReply(interaction, "You have been added to this event.")
+            await self._refreshEventMessageFromInteraction(eventId, interaction)
         else:
             await interactionRuntime.safeInteractionSendModal(
                 interaction,
