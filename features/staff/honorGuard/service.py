@@ -951,6 +951,7 @@ async def createEventRecord(
     channelId: int = 0,
     createdById: int = 0,
     platoon: str = "none",
+    password: str = "",
     metadata: object = None,
 ) -> int:
     timestamp = datetime.now(tz=timezone.utc).isoformat(timespec="minutes")
@@ -959,9 +960,9 @@ async def createEventRecord(
         INSERT INTO hg_event_records
             (
                 guildId, eventType, eventTitle, eventDate, hostId, channelId,
-                attendeeCount, metadataJson, createdBy, startedAt, platoon
+                attendeeCount, metadataJson, createdBy, startedAt, platoon, password
             )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             int(guildId),
@@ -975,6 +976,7 @@ async def createEventRecord(
             int(createdById or 0),
             timestamp,
             str(platoon),
+            str(password or "").strip(),
         ),
     )
 

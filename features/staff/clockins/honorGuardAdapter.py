@@ -23,6 +23,7 @@ class HonorGuardAdapter:
             channelId=channelId,
             createdById=kwargs.get("createdBy", 0),
             platoon=kwargs.get("platoon", "none"),
+            password=kwargs.get("password", "")
         )
 
     async def setSessionMessageId(self, sessionId: int, messageId: int) -> None:

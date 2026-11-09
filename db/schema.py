@@ -1401,6 +1401,7 @@ async def applySchema(
             attendeeCount INTEGER NOT NULL DEFAULT 0,
             durationMinutes INTEGER NOT NULL DEFAULT 0,
             platoon TEXT NOT NULL DEFAULT 'none',
+            password TEXT NOT NULL DEFAULT '',
             status TEXT NOT NULL DEFAULT 'OPEN',
             startedAt TEXT NOT NULL DEFAULT (datetime('now')),
             finishedAt TEXT,
@@ -1410,6 +1411,8 @@ async def applySchema(
             updatedAt TEXT NOT NULL DEFAULT (datetime('now'))
         );
         """)
+    await _executeOptional("ALTER TABLE hg_event_records ADD COLUMN metadataJson TEXT NOT NULL DEFAULT '{}'")
+    await _executeOptional("ALTER TABLE hg_event_records ADD COLUMN password TEXT NOT NULL DEFAULT ''")
     await db.execute("""
         CREATE TABLE IF NOT EXISTS reaction_role_entries (
             entryId INTEGER PRIMARY KEY AUTOINCREMENT,

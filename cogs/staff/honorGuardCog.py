@@ -12,7 +12,7 @@ from discord.app_commands import Choice
 from discord.ext import commands
 
 import config
-from cogs.staff.honorGuardViews import HonorGuardEventFinishModal, HonorGuardEventReviewView, HonorGuardEventSubmitView, HonorGuardEventView, HonorGuardGradingView, HonorGuardPointAwardReviewView, HonorGuardSoloSentryReviewView, HonorGuardEventManageView
+from cogs.staff.honorGuardViews import HonorGuardEventFinishModal, HonorGuardEventReviewView, HonorGuardEventSubmitView, HonorGuardEventView, HonorGuardGradingView, HonorGuardJoinPasswordModal, HonorGuardPointAwardReviewView, HonorGuardSoloSentryReviewView, HonorGuardEventManageView
 from features.staff.clockins.engine import ClockinEngine
 from features.staff.clockins.honorGuardAdapter import HonorGuardAdapter
 from features.staff.honorGuard import buildScaffoldStatus
@@ -548,6 +548,16 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
     @app_commands.rename(event_type="event-type")
     @app_commands.rename(event_time="event-time")
     @app_commands.rename(event_description="event-description")
+    @app_commands.describe(
+        event_type="Choose one.",
+        event_description="Short description of the event.",
+        event_time="Enter in @time format the beginning. Default now.",
+        platoon="Choose active platoon or none.",
+        host="Default is yourself.",
+        supervisors="Comma-separated list of Honor Guard user IDs.",
+        cohosts="Comma-separated list of Honor Guard user IDs.",
+        password="Optional password for the event clock-in.",
+    )
     async def honorGuardEventLog(
         self,
         interaction: discord.Interaction,
@@ -558,6 +568,7 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
         host: Optional[discord.Member] = None,
         supervisors: Optional[str] = None,
         cohosts: Optional[str] = None,
+        password: Optional[str] = None,
     ) -> None:
         if not await self._ensureHonorGuardCommandGuild(interaction):
             return
@@ -632,7 +643,8 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
             eventTitle=str(event_description or "").strip(),
             eventDate=event_time.astimezone(tz=timezone.utc).replace(tzinfo=None).isoformat(timespec="minutes"),
             platoon=platoonValue,
-            createdBy=int(creatorId)
+            createdBy=int(creatorId),
+            password=str(password or "").strip(),
         )
         for userId, _member, group, role in resolved:
             await self._clockInEngine.addAttendee(eventId, userId, memberGroup=group, participantRole=role, guildId=int(interaction.guild.id))
@@ -751,7 +763,7 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
             return channel
         return None
 
-    async def handleEventJoin(self, interaction: discord.Interaction, eventId: int) -> None:
+    async def handleEventPassword(self, interaction: discord.Interaction, eventId: int) -> None:
         if interaction.user.bot:
             await self._safeReply(interaction, "Bots cannot join patrols.")
             return
@@ -781,7 +793,31 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
         if memberGroup is None:
             await self._safeReply(interaction, "You do not have an Honor Guard rank role and cannot clock in.")
             return
+        if interaction.user.id == event.get("createdById"):
+            await self._clockInEngine.addAttendee(int(eventId), int(interaction.user.id), memberGroup=memberGroup, guildId=int(interaction.guild.id))
+            await self._safeReply(interaction, "You have been added to this event.")
+            await self._refreshEventMessageFromInteraction(eventId, interaction)
+        if str(event.get("password") or "").strip() == "":
+            await self._clockInEngine.addAttendee(int(eventId), int(interaction.user.id), memberGroup=memberGroup, guildId=int(interaction.guild.id))
+            await self._safeReply(interaction, "You have been added to this event.")
+            await self._refreshEventMessageFromInteraction(eventId, interaction)
+        else:
+            await interactionRuntime.safeInteractionSendModal(
+                interaction,
+                HonorGuardJoinPasswordModal(self, eventId, memberGroup, interaction)
+            )
 
+    async def handleEventJoin(self, interaction: discord.Interaction, eventId: int, password: str, memberGroup: str) -> None:
+        event = await self._clockInEngine.getSession(int(eventId))
+        if not event:
+            await self._safeReply(interaction, "This event session no longer exists.")
+            return
+        if str(event.get("password") or "").strip() != password:
+            await self._safeReply(interaction, "Incorrect event password.")
+            return
+        if str(event.get("status") or "").upper() != "OPEN":
+            await self._safeReply(interaction, "This event is no longer open.")
+            return
         await self._clockInEngine.addAttendee(int(eventId), int(interaction.user.id), memberGroup=memberGroup, guildId=int(interaction.guild.id))
         await self._safeReply(interaction, "You have been added to this event.")
         await self._refreshEventMessageFromInteraction(eventId, interaction)

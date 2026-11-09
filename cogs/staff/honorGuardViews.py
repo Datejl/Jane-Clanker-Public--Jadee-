@@ -780,7 +780,34 @@ class HonorGuardEventView(discord.ui.View):
         custom_id="honorguard_event:join",
     )
     async def joinBtn(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
-        await self.cog.handleEventJoin(interaction, self.eventId)
+        await self.cog.handleEventPassword(interaction, self.eventId)
+
+class HonorGuardJoinPasswordModal(discord.ui.Modal):
+    def __init__(self, cog: "HonorGuardCog", eventId: int, memberGroup, interaction: discord.Interaction):
+        super().__init__(title="Enter Event Password", timeout=60)
+        self.cog = cog
+        self.eventId = int(eventId)
+        self.memberGroup = memberGroup
+        self.interaction = interaction
+        self.passwordInput = discord.ui.TextInput(
+            label="Event Password",
+            style=discord.TextStyle.short,
+            placeholder="Enter the event password",
+            required=True,
+            min_length=1,
+            max_length=100,
+        )
+        self.add_item(self.passwordInput)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        password = str(self.passwordInput.value).strip()
+        await self.cog.handleEventJoin(interaction, self.eventId, password=password, memberGroup=self.memberGroup)
+    async def on_timeout(self, interaction: discord.Interaction) -> None:
+        await _safeInteractionReply(
+            interaction,
+            "You took too long to enter the password. Please try again.",
+            ephemeral=True,
+        )
 
 class HonorGuardEventSubmitView(runtimeViewBases.OwnerLockedView):
     def __init__(self, cog: "HonorGuardCog", userId: int, eventId: int, guildId: int, attendees: list[dict]):
