@@ -633,7 +633,8 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
                 "Cannot create event clock-in — " + "; ".join(parts) + ".",
             )
             return
-
+        print(password)
+        print(hash(str(password or "").strip()))
         eventId = await self._clockInEngine.createSession(
             guildId=int(interaction.guild.id),
             channelId=int(interaction.channel.id),
@@ -644,7 +645,7 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
             eventDate=event_time.astimezone(tz=timezone.utc).replace(tzinfo=None).isoformat(timespec="minutes"),
             platoon=platoonValue,
             createdBy=int(creatorId),
-            password=str(password or "").strip(),
+            password=hash(str(password or "").strip(),)
         )
         for userId, _member, group, role in resolved:
             await self._clockInEngine.addAttendee(eventId, userId, memberGroup=group, participantRole=role, guildId=int(interaction.guild.id))
@@ -812,7 +813,7 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
         if not event:
             await self._safeReply(interaction, "This event session no longer exists.")
             return
-        if str(event.get("password") or "").strip() != password:
+        if str(event.get("password") or "").strip() != str(hash(str(password or "").strip())):
             await self._safeReply(interaction, "Incorrect event password.")
             return
         if str(event.get("status") or "").upper() != "OPEN":
