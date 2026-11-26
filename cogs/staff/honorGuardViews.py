@@ -1125,7 +1125,7 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
     def _refreshSectionOptions(self) -> None:
         options: list[discord.SelectOption] = []
         for attendee in self.attendees:
-            if attendee.get("participantRole", "").upper() == "HOST":
+            if str(attendee.get("participantRole") or "").upper() == "HOST":
                 continue
             userId = attendee.get("userId")
             label = _memberDisplayName(self.guild.get_member(userId), fallback=f"User {userId}")
@@ -1138,9 +1138,17 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
                     default=default,
                 )
             )
+        if not options:
+            options.append(
+                discord.SelectOption(
+                    label="No attendees available",
+                    value="no_attendees",
+                    description="Use Add Attendee to add one.",
+                )
+            )
         self.userSelect.options = options
         self.userSelect.placeholder = "Select attendee to manage"
-        self.userSelect.disabled = False
+        self.userSelect.disabled = options[0].value == "no_attendees"
 
     def _selectedValueFromInteraction(
         self,
@@ -1163,26 +1171,36 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
         await self._refreshMessage(interaction)
 
     async def _refreshMessage(self, interaction: discord.Interaction) -> None:
-        self.selectedUser = next((a for a in self.attendees if str(a.get("userId")) == str(self.selectedUserId) and a.get("participantRole") != "HOST"), None)
+        await self.updateMessage(interaction)
+
+    def _refreshActionButtons(self) -> None:
+        self.selectedUser = next(
+            (
+                attendee
+                for attendee in self.attendees
+                if str(attendee.get("userId")) == str(self.selectedUserId)
+                and str(attendee.get("participantRole") or "").upper() != "HOST"
+            ),
+            None,
+        )
         if(not self.selectedUser):
             self.assignAttendeeBtn.disabled = True
             self.assignCohostsBtn.disabled = True
             self.assignSupervisorsBtn.disabled = True
             self.removeAttendeesBtn.disabled = True
         else:
-            participantRole = self.selectedUser.get("participantRole") or "ATTENDEE"
-            singleAttendee = len(self.attendees) == 1
-            if participantRole.upper() == "ATTENDEE":
+            participantRole = str(self.selectedUser.get("participantRole") or "ATTENDEE").upper()
+            self.removeAttendeesBtn.disabled = False
+            if participantRole == "ATTENDEE":
                 self.assignAttendeeBtn.disabled = True
                 self.assignCohostsBtn.disabled = False
                 self.assignSupervisorsBtn.disabled = False
-                self.removeAttendeesBtn.disabled = singleAttendee
-            elif participantRole.upper() == "COHOST":
+            elif participantRole == "COHOST":
                 self.assignAttendeeBtn.disabled = False
                 self.assignCohostsBtn.disabled = True
                 self.assignSupervisorsBtn.disabled = False
                 self.removeAttendeesBtn.disabled = True
-            elif participantRole.upper() == "SUPERVISOR":
+            elif participantRole == "SUPERVISOR":
                 self.assignAttendeeBtn.disabled = False
                 self.assignCohostsBtn.disabled = False
                 self.assignSupervisorsBtn.disabled = True
@@ -1190,10 +1208,16 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
             else:
                 raise Exception(f"Unknown participant role: {participantRole}")
 
-        self._refreshSectionOptions()
-        await self.updateMessage(interaction)
-
     async def updateMessage(self, interaction: discord.Interaction) -> None:
+        self.attendees = await self.cog._clockInEngine.listAttendees(int(self.eventId))
+        if self.selectedUserId and not any(
+            str(attendee.get("userId")) == str(self.selectedUserId)
+            and str(attendee.get("participantRole") or "").upper() != "HOST"
+            for attendee in self.attendees
+        ):
+            self.selectedUserId = 0
+        self._refreshActionButtons()
+        self._refreshSectionOptions()
         event = await self.cog._clockInEngine.getSession(self.eventId)
         embed = self.cog._clockInAdapter.buildEventManageEmbed(event, self.attendees)
         await runtimeViewBases.safeRefreshInteractionMessage(interaction, embed=embed, view=self)
@@ -1206,7 +1230,6 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
     )
     async def assignAttendeeBtn(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         await self.cog.handleAssignAttendee(interaction, self.eventId, self.selectedUser)
-        self.attendees = await self.cog._clockInEngine.listAttendees(int(self.eventId))
         await self._refreshMessage(interaction)
 
     @discord.ui.button(
@@ -1217,7 +1240,6 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
     )
     async def assignCohostsBtn(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         await self.cog.handleAssignCohost(interaction, self.eventId, self.selectedUser)
-        self.attendees = await self.cog._clockInEngine.listAttendees(int(self.eventId))
         await self._refreshMessage(interaction)
 
     @discord.ui.button(
@@ -1228,7 +1250,6 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
     )
     async def assignSupervisorsBtn(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         await self.cog.handleAssignSupervisor(interaction, self.eventId, self.selectedUser)
-        self.attendees = await self.cog._clockInEngine.listAttendees(int(self.eventId))
         await self._refreshMessage(interaction)
 
     @discord.ui.button(
@@ -1239,7 +1260,6 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
     )
     async def removeAttendeesBtn(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         await self.cog.handleRemoveAttendee(interaction, self.eventId, self.selectedUser)
-        self.attendees = await self.cog._clockInEngine.listAttendees(int(self.eventId))
         self.selectedUserId = 0
         await self._refreshMessage(interaction)
 
@@ -1259,7 +1279,6 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
                 view=self,
             )
         )
-        await self._refreshMessage(interaction)
     
     @discord.ui.button(
         label="Done",
@@ -1272,9 +1291,11 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
 
 class HonorGuardAddAttendeeModal(discord.ui.Modal, title="Add Attendee"):
     userInput = discord.ui.TextInput(
-        label="Member ID or Mention",
-        placeholder="Paste User ID or @mention...",
+        label="Member ID, Mention, or Name",
+        placeholder="e.g. @Username, 123..., or Nickname",
         required=True,
+        min_length=3,
+        max_length=100
     )
 
     def __init__(self, cog: "HonorGuardCog", original_interaction: discord.Interaction, eventId: int, view: "HonorGuardEventManageView"):
@@ -1285,15 +1306,11 @@ class HonorGuardAddAttendeeModal(discord.ui.Modal, title="Add Attendee"):
         self.view = view
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
-        # Acknowledge the modal submission immediately
         await interaction.response.defer(ephemeral=True, thinking=True)
         
-        # Call the cog to handle logic (validation, DB addition)
         success = await self.cog.handleAddAttendee(interaction, self.eventId, self.userInput.value)
         
         if success:
-            # Refresh the attendee list in the management view
-            self.view.attendees = await self.cog._clockInEngine.listAttendees(int(self.eventId))
             await self.view.updateMessage(self.original_interaction)
         
 

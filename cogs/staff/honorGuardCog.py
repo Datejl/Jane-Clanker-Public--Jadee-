@@ -855,9 +855,6 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
                 await self._safeReply(interaction, f"This event is already being managed by {record.get('user').display_name}.")
                 return
             attendees = await self._clockInEngine.listAttendees(int(eventId))
-            if not attendees or len(attendees) == 1: # only Host Record
-                await self._safeReply(interaction, "No attendees to manage.")
-                return
             _saveRecord(interaction, interaction.user, int(eventId), "MANAGE")
             enbed = self._clockInAdapter.buildEventManageEmbed(event, attendees)
             await interactionRuntime.safeInteractionReply(
@@ -926,34 +923,55 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
 
         await self._clockInEngine.removeAttendee(int(eventId), selectedAttendee.get("userId"))
 
-    async def handleAddAttendee(self, interaction: discord.Interaction, eventId: int, userInput: str) -> bool:
-        userIds = _parseUserIdList(userInput)
-        if not userIds:
-            await self._safeReply(interaction, "Invalid user ID or mention provided.")
-            return False
+    async def _resolveMember(self, guild: discord.Guild, query: str) -> Optional[discord.Member]:
+        query = query.strip()
         
-        userId = userIds[0]
-        guild = interaction.guild
-        if not guild:
+        userIds = _parseUserIdList(query)
+        if userIds:
+            member = guild.get_member(userIds[0]) or await interactionRuntime.safeFetchMember(self.bot, guild.id, userIds[0])
+            if member:
+                return member
+
+        clean_query = query.lstrip("@").lower()
+        for m in guild.members:
+            if clean_query in m.display_name.lower() or clean_query in m.name.lower():
+                return m
+        return None
+
+    async def handleAddAttendee(self, interaction: discord.Interaction, eventId: int, user_input: str) -> bool:
+        event = await self._clockInEngine.getSession(int(eventId))
+        if not event:
+            await self._safeReply(interaction, "This event session no longer exists.")
+            return False
+        if not await self._canManageEvent(interaction, event):
+            await self._safeReply(interaction, "Only the event host and supervisors can manage attendees.")
+            return False
+        if str(event.get("status") or "").upper() != "OPEN":
+            await self._safeReply(interaction, "This event is not open.")
             return False
 
-        member = guild.get_member(userId) or await interactionRuntime.safeFetchMember(self.bot, guild.id, userId)
+        guild = interaction.guild
+        if not guild:
+            await self._safeReply(interaction, "This action is only available in a server.")
+            return False
+
+        member = await self._resolveMember(guild, user_input)
         if not member:
-            await self._safeReply(interaction, f"Could not find member with ID `{userId}` in this server.")
+            await self._safeReply(interaction, f"Could not find a member matching `{user_input}`.")
             return False
 
         if not self._isInHonorGuard(member):
-            await self._safeReply(interaction, f"{member.display_name} is not a member of the Honor Guard.")
+            await self._safeReply(interaction, f"{member.display_name} is not in the Honor Guard.")
             return False
-            
+
         group = _getMemberGroup(member)
         if not group:
-            await self._safeReply(interaction, f"{member.display_name} does not have a valid Honor Guard rank role.")
+            await self._safeReply(interaction, f"{member.display_name} is missing a rank role.")
             return False
 
         attendees = await self._clockInEngine.listAttendees(int(eventId))
         if any(int(a.get("userId", 0)) == member.id for a in attendees):
-            await self._safeReply(interaction, f"{member.display_name} is already registered for this event.")
+            await self._safeReply(interaction, f"{member.display_name} is already in this event.")
             return False
 
         await self._clockInEngine.addAttendee(
@@ -963,8 +981,7 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
             participantRole="ATTENDEE",
             guildId=int(guild.id)
         )
-        
-        await self._safeReply(interaction, f"Successfully added {member.display_name} to the event.")
+        await self._safeReply(interaction, f"Added {member.display_name} to the event.")
         return True
 
     async def closeEventManage(self, eventId: int) -> None:
@@ -1048,7 +1065,7 @@ class HonorGuardCog(runtimeCogGuards.InteractionGuardMixin, commands.Cog):
             
             attendees = await self._clockInEngine.listAttendees(int(eventId))
             normalAttendees = [attendee for attendee in attendees if attendee.get("participantRole") == "ATTENDEE"]
-            if not normalAttendees or len(normalAttendees) == 0: # only Host Record
+            if not normalAttendees or len(normalAttendees) == 0:
                 await self._safeReply(interaction, "No attendees found for this event.")
                 return
             
