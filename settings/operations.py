@@ -402,6 +402,30 @@ multiOrbatSheets = [
         },
     },
     {
+        "key": "honorGuard_platoon_cgp",
+        "displayName": "Honor Guard Ceremonial Platoon ORBAT",
+        "spreadsheetId": honorGuardSpreadsheetId,
+        "sheetName": honorGuardCGPSheetName,
+        "credentialsPathEnvVar": honorGuardCredentialsPathEnvVar,
+        "credentialsPathConfigKey": honorGuardCredentialsPathConfigKey,
+        "organization": {
+            "enabled": honorGuardEnabled,
+            "supportsSectionHeaders": True,
+        },
+    },
+    {
+        "key": "honorGuard_platoon_egp",
+        "displayName": "Honor Guard Executive Platoon ORBAT",
+        "spreadsheetId": honorGuardSpreadsheetId,
+        "sheetName": honorGuardEGPSheetName,
+        "credentialsPathEnvVar": honorGuardCredentialsPathEnvVar,
+        "credentialsPathConfigKey": honorGuardCredentialsPathConfigKey,
+        "organization": {
+            "enabled": honorGuardEnabled,
+            "supportsSectionHeaders": True,
+        },
+    },
+    {
         "key": "honorGuard_archive",
         "displayName": "Honor Guard Event Archive",
         "spreadsheetId": honorGuardSpreadsheetId,

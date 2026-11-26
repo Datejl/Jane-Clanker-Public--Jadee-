@@ -1244,6 +1244,24 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
         await self._refreshMessage(interaction)
 
     @discord.ui.button(
+            label="Add Attendee",
+            style=discord.ButtonStyle.secondary,
+            row=2,
+            custom_id="honorguard_event_manage:add_attendee",
+    )
+    async def addAttendeeBtn(self, interaction: discord.Interaction, button: discord.ui.button) -> None:
+        await interactionRuntime.safeInteractionSendModal(
+            interaction,
+            HonorGuardAddAttendeeModal(
+                cog=self.cog,
+                original_interaction=interaction,
+                eventId=self.eventId,
+                view=self,
+            )
+        )
+        await self._refreshMessage(interaction)
+    
+    @discord.ui.button(
         label="Done",
         style=discord.ButtonStyle.primary,
         row=2,
@@ -1251,6 +1269,33 @@ class HonorGuardEventManageView(runtimeViewBases.OwnerLockedView):
     )
     async def doneBtn(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         await self.cog.closeEventManage(self.eventId)
+
+class HonorGuardAddAttendeeModal(discord.ui.Modal, title="Add Attendee"):
+    userInput = discord.ui.TextInput(
+        label="Member ID or Mention",
+        placeholder="Paste User ID or @mention...",
+        required=True,
+    )
+
+    def __init__(self, cog: "HonorGuardCog", original_interaction: discord.Interaction, eventId: int, view: "HonorGuardEventManageView"):
+        super().__init__()
+        self.cog = cog
+        self.original_interaction = original_interaction
+        self.eventId = eventId
+        self.view = view
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        # Acknowledge the modal submission immediately
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        
+        # Call the cog to handle logic (validation, DB addition)
+        success = await self.cog.handleAddAttendee(interaction, self.eventId, self.userInput.value)
+        
+        if success:
+            # Refresh the attendee list in the management view
+            self.view.attendees = await self.cog._clockInEngine.listAttendees(int(self.eventId))
+            await self.view.updateMessage(self.original_interaction)
+        
 
 class HonorGuardGradingView(runtimeViewBases.OwnerLockedView):
     def __init__(self, cog: HonorGuardCog, sessionId: int, hostId: int, attendees: list[dict]):
