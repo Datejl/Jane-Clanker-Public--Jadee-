@@ -7,11 +7,11 @@ from .env import _envFlag, _envInt, _envText
 token = _envText("DISCORD_BOT_TOKEN")
 
 # Primary servers.
-serverId = 1522106789162778724
+serverId = 0
 # JANE_TEST_GUILD_ID lets each machine point at its own dev guild.
 # Falls back to the shared default below.
-serverIdTesting = 1522106789162778724
-testGuildIds = [1522106789162778724]
+serverIdTesting = 0
+testGuildIds = []
 
 
 # == Credentials / External APIs ==
@@ -48,7 +48,7 @@ orientationApiPort = _envInt("JANE_ORIENTATION_API_PORT", 24003)
 
 # == Command Access / Runtime ==
 # Allowed servers for command usage.
-allowedCommandGuildIds = [1522106789162778724]
+allowedCommandGuildIds = []
 
 # Reserved runtime override users.
 overridingUserIds = []
@@ -68,7 +68,7 @@ temporaryCommandLockEnabled = False
 temporaryCommandAllowedUserIds = []
 
 # Runtime / diagnostics access.
-errorMirrorUserId = 822496730767163485
+errorMirrorUserId = 0
 janeTerminalAllowedUserId = errorMirrorUserId
 opsAllowedUserIds = []
 runtimeControlAllowedUserIds = []
